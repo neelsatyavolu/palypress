@@ -2,6 +2,8 @@
 
 PALY Press is an iOS app for Palo Alto High School's student journalism. It pulls stories from 13 student publications (The Paly Voice, The Campanile, Verde Magazine, InFocus, C Magazine, Viking Sports Magazine and more) into one feed, alongside school tools like the calendar and bell schedule.
 
+Website: [palyjournalism.com](https://palyjournalism.com)
+
 ## Features
 
 - **Unified feed** across all publications, with a publication switcher and per-publication feeds

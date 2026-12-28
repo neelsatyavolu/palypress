@@ -39,7 +39,7 @@ import {
   type UserBlock,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql, lt, asc, desc } from "drizzle-orm";
+import { eq, and, sql, lt, gte, asc, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import {
   encrypt,
@@ -47,6 +47,8 @@ import {
   encryptNullable,
   decryptNullable,
 } from "./encryption";
+
+const UPVOTE_COUNT_BATCH_SIZE = 45;
 
 export interface IStorage {
   // User methods (Google OAuth)
@@ -955,26 +957,36 @@ export class DatabaseStorage implements IStorage {
       return new Map();
     }
 
-    const results = await db
-      .select({
-        articleId: articleUpvotes.articleId,
-        publicationId: articleUpvotes.publicationId,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(articleUpvotes)
-      .where(
-        sql`(publication_id, article_id) IN (${sql.join(
-          articles.map((a) => sql`(${a.publicationId}, ${a.articleId})`),
-          sql`, `,
-        )})`,
-      )
-      .groupBy(articleUpvotes.articleId, articleUpvotes.publicationId);
-
-    const counts = new Map<string, number>();
-    for (const row of results) {
-      counts.set(`${row.publicationId}-${row.articleId}`, row.count);
+    // D1 allows at most 100 bound parameters per query; each article uses 2.
+    const batches: (typeof articles)[] = [];
+    for (let i = 0; i < articles.length; i += UPVOTE_COUNT_BATCH_SIZE) {
+      batches.push(articles.slice(i, i + UPVOTE_COUNT_BATCH_SIZE));
     }
-    return counts;
+
+    const results = await Promise.all(
+      batches.map((batch) =>
+        db
+          .select({
+            articleId: articleUpvotes.articleId,
+            publicationId: articleUpvotes.publicationId,
+            count: sql<number>`cast(count(*) as integer)`,
+          })
+          .from(articleUpvotes)
+          .where(
+            sql`(publication_id, article_id) IN (${sql.join(
+              batch.map((a) => sql`(${a.publicationId}, ${a.articleId})`),
+              sql`, `,
+            )})`,
+          )
+          .groupBy(articleUpvotes.articleId, articleUpvotes.publicationId),
+      ),
+    );
+
+    return new Map(
+      results
+        .flat()
+        .map((row) => [`${row.publicationId}-${row.articleId}`, row.count]),
+    );
   }
 
   async isArticleUpvoted(
@@ -1160,10 +1172,10 @@ export class DatabaseStorage implements IStorage {
       .select({
         articleId: articleUpvotes.articleId,
         publicationId: articleUpvotes.publicationId,
-        count: sql<number>`count(*)::int`,
+        count: sql<number>`cast(count(*) as integer)`,
       })
       .from(articleUpvotes)
-      .where(sql`${articleUpvotes.createdAt} >= ${since}`)
+      .where(gte(articleUpvotes.createdAt, since))
       .groupBy(articleUpvotes.articleId, articleUpvotes.publicationId)
       .orderBy(desc(sql`count(*)`))
       .limit(limit);

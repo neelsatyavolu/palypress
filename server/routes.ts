@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import session from "express-session";
 import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
-import { NeonSessionStore } from "./sessionStore";
+import { D1SessionStore } from "./sessionStore";
 import { CacheService } from "./cache";
 import { decryptNullable } from "./encryption";
 import { wpFetch } from "./wpFetch";
@@ -197,10 +197,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     );
   }
 
-  // Sessions live in Postgres (Neon) so they survive across Worker isolates
+  // Sessions live in D1 so they survive across Worker isolates
   app.use(
     session({
-      store: new NeonSessionStore(),
+      store: new D1SessionStore(),
       secret: sessionSecret || "dev-only-secret-key",
       resave: false,
       saveUninitialized: false,

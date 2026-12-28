@@ -1,14 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL, ensure the database is provisioned");
-}
-
+// Generates SQL migrations for Cloudflare D1. Apply them with
+// `npm run db:migrate` (wrangler d1 migrations apply).
 export default defineConfig({
-  out: "./migrations",
+  out: "./d1-migrations",
   schema: "./shared/schema.ts",
-  dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL,
-  },
+  dialect: "sqlite",
 });

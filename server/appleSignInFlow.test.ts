@@ -11,9 +11,7 @@ import { APPLE_JWKS_URL } from "./appleAuth";
 async function run() {
   // Imports require configuration, but this test must never access a database
   // or send email. The real route runs with only storage and JWKS substituted.
-  // The Neon driver queries over fetch, so the fetch stub below also fails
-  // any database access.
-  process.env.DATABASE_URL = "postgres://test:test@127.0.0.1:1/test";
+  // No D1 binding is configured here, so any database access throws.
   process.env.RESEND_API_KEY = "re_test_placeholder";
   process.env.NODE_ENV = "test";
   const { registerRoutes } = await import("./routes");

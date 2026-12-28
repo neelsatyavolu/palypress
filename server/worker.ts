@@ -6,6 +6,7 @@ import adminTemplate from "./templates/admin.html";
 import privacyTemplate from "./templates/privacy.html";
 import termsTemplate from "./templates/terms.html";
 import appJson from "../app.json";
+import { setDatabase } from "./db";
 
 // Cloudflare Workers entry. Runs the same Express app as server/index.ts.
 // The two setInterval jobs from the Node entry become Cron Triggers here
@@ -15,6 +16,7 @@ const WEEKLY_DIGEST_CRON = "0 * * * *";
 
 type ScheduledController = { cron: string };
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
+type Env = { DB: Parameters<typeof setDatabase>[0] };
 
 let serverReady: Promise<void> | null = null;
 
@@ -78,16 +80,18 @@ async function runScheduledJob(cron: string): Promise<void> {
 }
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    setDatabase(env.DB);
     await startServer();
     return handleAsNodeRequest(PORT, withProxyHeaders(request));
   },
 
   async scheduled(
     controller: ScheduledController,
-    _env: unknown,
+    env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
+    setDatabase(env.DB);
     ctx.waitUntil(
       runScheduledJob(controller.cron).catch((error) => {
         console.error(`Scheduled job ${controller.cron} failed:`, error);

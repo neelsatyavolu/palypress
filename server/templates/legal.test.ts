@@ -48,7 +48,6 @@ const requiredPrivacyClaims = [
   "resend",
   "expo",
   "cloudflare",
-  "neon",
   "bcrypt",
   "aes-256-gcm",
   "comments are public",

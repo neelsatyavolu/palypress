@@ -176,8 +176,7 @@ const legalDocuments: Record<
       {
         type: "list",
         items: [
-          "Cloudflare runs the server",
-          "Neon hosts the Postgres database where everything above is stored",
+          "Cloudflare runs the server and hosts the database where everything above is stored",
           "Resend delivers our emails",
           "Expo delivers push notifications and app updates",
           "PostHog processes the analytics events",

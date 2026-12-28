@@ -11,11 +11,11 @@ const routesSource = read("server/routes.ts");
 const storageSource = read("server/storage.ts");
 const schemaSource = read("shared/schema.ts");
 const adminTemplate = read("server/templates/admin.html");
-const migrationSource = read("migrations/0006_app_feedback.sql");
+const migrationSource = read("d1-migrations/0000_init.sql");
 
 assert.match(
   schemaSource,
-  /export const appFeedback = pgTable\(\s*"app_feedback"/,
+  /export const appFeedback = sqliteTable\(\s*"app_feedback"/,
   "schema should define the app_feedback table",
 );
 
@@ -75,6 +75,6 @@ assert.match(
 
 assert.match(
   migrationSource,
-  /CREATE TABLE "app_feedback"/,
+  /CREATE TABLE `app_feedback`/,
   "migration should create the app_feedback table",
 );

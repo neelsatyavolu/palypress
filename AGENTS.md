@@ -27,15 +27,15 @@
 | App (Expo) | `npm run expo` |
 | API locally (Worker) | `npm run worker:dev` |
 | Deploy API | `npm run worker:deploy` |
-| DB schema push | `npm run db:push` |
+| DB migrations | `npx drizzle-kit generate`, then `npm run db:migrate` |
 
 ## Layout
 | Path | Contents |
 |------|----------|
 | `client/` | Expo / React Native app |
 | `server/` | API; `server/worker.ts` is the Cloudflare Worker entry (`wrangler.jsonc`) |
-| `shared/schema.ts` | Drizzle schema (Neon Postgres) |
-| `migrations/` | SQL migrations |
+| `shared/schema.ts` | Drizzle schema (Cloudflare D1) |
+| `d1-migrations/` | D1 SQL migrations (`migrations/` holds the old Postgres ones) |
 | `wp-proxy/` | WordPress comment relay, deployed separately on Vercel |
 
 ## External References

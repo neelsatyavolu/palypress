@@ -16,8 +16,8 @@ PALY Press is an iOS app for Palo Alto High School's student journalism. It pull
 | Layer | Tools |
 |-------|-------|
 | App | Expo / React Native, React Navigation, TanStack Query, Tamagui |
-| API | Express app running on Cloudflare Workers (`server/worker.ts`), Node entry for local dev (`server/index.ts`) |
-| Database | Neon Postgres via Drizzle ORM (`shared/schema.ts`) |
+| API | Express app running on Cloudflare Workers (`server/worker.ts`) |
+| Database | Cloudflare D1 (SQLite) via Drizzle ORM (`shared/schema.ts`, migrations in `d1-migrations/`) |
 | Content | The publications' WordPress REST APIs |
 | Email | Resend |
 | Analytics | PostHog |
@@ -33,14 +33,14 @@ PALY Press is an iOS app for Palo Alto High School's student journalism. It pull
    cd palypress
    npm install
    ```
-2. Configure: copy `.env.example` to `.env` and fill in your own values. At minimum, the API needs `DATABASE_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY` and `RESEND_API_KEY`. Never commit real secrets.
-3. Create the database tables:
+2. Configure: copy `.env.example` to `.dev.vars` (for the API) and `.env` (for the app) and fill in your own values. At minimum, the API needs `SESSION_SECRET`, `ENCRYPTION_KEY` and `RESEND_API_KEY`. Never commit real secrets.
+3. Create the local database tables:
    ```bash
-   npm run db:push
+   npx wrangler d1 migrations apply palypress --local
    ```
 4. Start the API (on `localhost:5000`):
    ```bash
-   npm run server:dev
+   npm run worker:dev
    ```
 5. In another terminal, start the app:
    ```bash
@@ -54,10 +54,9 @@ In development, the app calls `localhost:5000` unless `EXPO_PUBLIC_DOMAIN` is se
 
 | Task | Command |
 |------|---------|
-| API (Node, local) | `npm run server:dev` |
 | API (Worker, local) | `npm run worker:dev` (reads `.dev.vars`) |
 | Deploy API | `npm run worker:deploy` |
-| Push schema to DB | `npm run db:push` |
+| Apply DB migrations (production) | `npm run db:migrate` |
 | Typecheck | `npm run check:types` |
 | Lint | `npm run lint` |
 | Format | `npm run format` |

@@ -1,45 +1,41 @@
-import { sql } from "drizzle-orm";
 import {
-  pgTable,
+  sqliteTable,
   text,
-  varchar,
-  boolean,
-  timestamp,
   integer,
   primaryKey,
   unique,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Users table - Supports Google OAuth, Sign in with Apple, and email/password
-export const users = pgTable("users", {
-  id: varchar("id")
+export const users = sqliteTable("users", {
+  id: text("id")
     .primaryKey()
-    .default(sql`gen_random_uuid()`),
+    .$defaultFn(() => crypto.randomUUID()),
   // Google OAuth fields (nullable for email/password and Apple users)
   googleId: text("google_id").unique(),
   appleId: text("apple_id").unique(),
   googleAccessToken: text("google_access_token"),
   googleRefreshToken: text("google_refresh_token"),
-  tokenExpiresAt: timestamp("token_expires_at"),
+  tokenExpiresAt: integer("token_expires_at", { mode: "timestamp_ms" }),
   // Email/password fields (nullable for Google OAuth users)
   passwordHash: text("password_hash"),
-  emailVerified: boolean("email_verified").default(false).notNull(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).default(false).notNull(),
   // Two-Factor Authentication fields
-  twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
+  twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false).notNull(),
   twoFactorSecret: text("two_factor_secret"), // Encrypted TOTP secret
-  twoFactorBackupCodes: text("two_factor_backup_codes").array(), // Hashed backup codes
+  twoFactorBackupCodes: text("two_factor_backup_codes", { mode: "json" }).$type<string[]>(), // Hashed backup codes
   // Common fields
   email: text("email").notNull().unique(),
   displayName: text("display_name"),
   photoUrl: text("photo_url"),
   studentId: text("student_id"), // Extracted from email: 123456@pausd.us -> 123456
-  weeklyDigestEnabled: boolean("weekly_digest_enabled").default(true).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  lastLoginAt: timestamp("last_login_at").defaultNow().notNull(),
-  suspendedAt: timestamp("suspended_at"),
+  weeklyDigestEnabled: integer("weekly_digest_enabled", { mode: "boolean" }).default(true).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+  lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+  suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -165,18 +161,18 @@ export type SafeUser = Omit<
 >;
 
 // Email verification tokens table
-export const emailVerificationTokens = pgTable(
+export const emailVerificationTokens = sqliteTable(
   "email_verification_tokens",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     token: text("token").notNull().unique(),
-    expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     tokenIdx: index("idx_verification_token").on(table.token),
@@ -187,18 +183,18 @@ export const emailVerificationTokens = pgTable(
 export type EmailVerificationToken =
   typeof emailVerificationTokens.$inferSelect;
 
-export const passwordResetTokens = pgTable(
+export const passwordResetTokens = sqliteTable(
   "password_reset_tokens",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     token: text("token").notNull().unique(),
-    expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     tokenIdx: index("idx_password_reset_token").on(table.token),
@@ -209,26 +205,26 @@ export const passwordResetTokens = pgTable(
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 
 // Manual class schedule entries
-export const manualClasses = pgTable(
+export const manualClasses = sqliteTable(
   "manual_classes",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     className: text("class_name").notNull(),
     teacherName: text("teacher_name"),
     roomNumber: text("room_number"),
     period: integer("period").notNull(), // 1-8
-    dayPattern: text("day_pattern").array(), // ['M', 'T', 'W', 'Th', 'F']
+    dayPattern: text("day_pattern", { mode: "json" }).$type<string[]>(), // ['M', 'T', 'W', 'Th', 'F']
     startTime: text("start_time"), // "08:30"
     endTime: text("end_time"), // "09:20"
     color: text("color"), // Custom color for UI
     notes: text("notes"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userPeriodIdx: index("idx_manual_class_user_period").on(
@@ -255,27 +251,27 @@ export const updateManualClassSchema = insertManualClassSchema.partial();
 export type ManualClass = typeof manualClasses.$inferSelect;
 
 // Bell schedules
-export const bellSchedules = pgTable("bell_schedules", {
-  id: varchar("id")
+export const bellSchedules = sqliteTable("bell_schedules", {
+  id: text("id")
     .primaryKey()
-    .default(sql`gen_random_uuid()`),
+    .$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(), // 'Regular', 'Minimum Day', 'Rally', etc.
   scheduleType: text("schedule_type").notNull(), // 'regular', 'minimum', 'rally', 'finals'
-  isDefault: boolean("is_default").default(false),
+  isDefault: integer("is_default", { mode: "boolean" }).default(false),
   periods: text("periods").notNull(), // JSON array of period times
-  effectiveDate: timestamp("effective_date"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  effectiveDate: integer("effective_date", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
 });
 
 export type BellSchedule = typeof bellSchedules.$inferSelect;
 
 // Campus locations for the map
-export const campusLocations = pgTable(
+export const campusLocations = sqliteTable(
   "campus_locations",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
+      .$defaultFn(() => crypto.randomUUID()),
     name: text("name").notNull(),
     roomNumber: text("room_number"),
     building: text("building"),
@@ -284,9 +280,9 @@ export const campusLocations = pgTable(
     svgPathId: text("svg_path_id"), // Reference to SVG element
     coordinates: text("coordinates"), // JSON {x, y} for map positioning
     description: text("description"),
-    searchKeywords: text("search_keywords").array(),
-    isAccessible: boolean("is_accessible").default(true),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    searchKeywords: text("search_keywords", { mode: "json" }).$type<string[]>(),
+    isAccessible: integer("is_accessible", { mode: "boolean" }).default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     roomNumberIdx: index("idx_location_room").on(table.roomNumber),
@@ -297,10 +293,10 @@ export const campusLocations = pgTable(
 export type CampusLocation = typeof campusLocations.$inferSelect;
 
 // Cached staff directory data (from Google Directory API)
-export const cachedStaffDirectory = pgTable("cached_staff_directory", {
-  id: varchar("id")
+export const cachedStaffDirectory = sqliteTable("cached_staff_directory", {
+  id: text("id")
     .primaryKey()
-    .default(sql`gen_random_uuid()`),
+    .$defaultFn(() => crypto.randomUUID()),
   googleId: text("google_id").unique(),
   email: text("email").notNull().unique(), // @pausd.org
   displayName: text("display_name"),
@@ -309,15 +305,15 @@ export const cachedStaffDirectory = pgTable("cached_staff_directory", {
   photoUrl: text("photo_url"),
   phoneNumber: text("phone_number"),
   roomNumber: text("room_number"),
-  cachedAt: timestamp("cached_at").defaultNow().notNull(),
+  cachedAt: integer("cached_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
 });
 
 export type CachedStaff = typeof cachedStaffDirectory.$inferSelect;
 
-export const savedArticles = pgTable(
+export const savedArticles = sqliteTable(
   "saved_articles",
   {
-    userId: varchar("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     articleId: integer("article_id").notNull(),
@@ -326,11 +322,11 @@ export const savedArticles = pgTable(
     articleAuthor: text("article_author"),
     articleDate: text("article_date"),
     articleImageUrl: text("article_image_url"),
-    savedAt: timestamp("saved_at").defaultNow().notNull(),
+    savedAt: integer("saved_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.userId, table.articleId] }),
-    savedAtIdx: index("idx_saved_at").on(table.savedAt.desc()),
+    savedAtIdx: index("idx_saved_at").on(table.savedAt),
   }),
 );
 
@@ -345,14 +341,14 @@ export const saveArticleSchema = z.object({
 
 export type SavedArticle = typeof savedArticles.$inferSelect;
 
-export const publicationFollows = pgTable(
+export const publicationFollows = sqliteTable(
   "publication_follows",
   {
-    userId: varchar("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    publicationId: varchar("publication_id", { length: 50 }).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    publicationId: text("publication_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.userId, table.publicationId] }),
@@ -403,16 +399,16 @@ export const blockUserSchema = z.object({
   sourceExcerpt: z.string().max(2000).optional(),
 });
 
-export const commentReports = pgTable(
+export const commentReports = sqliteTable(
   "comment_reports",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    reporterId: varchar("reporter_id").references(() => users.id, {
+      .$defaultFn(() => crypto.randomUUID()),
+    reporterId: text("reporter_id").references(() => users.id, {
       onDelete: "set null",
     }),
-    publicationId: varchar("publication_id", { length: 50 }).notNull(),
+    publicationId: text("publication_id").notNull(),
     articleId: integer("article_id").notNull(),
     commentId: integer("comment_id").notNull(),
     commentAuthorId: integer("comment_author_id").default(0).notNull(),
@@ -421,13 +417,13 @@ export const commentReports = pgTable(
     commentExcerpt: text("comment_excerpt").notNull(),
     reason: text("reason").notNull(),
     status: text("status").default("open").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    resolvedAt: timestamp("resolved_at"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
   },
   (table) => ({
     statusIdx: index("idx_comment_reports_status").on(
       table.status,
-      table.createdAt.desc(),
+      table.createdAt,
     ),
   }),
 );
@@ -438,22 +434,22 @@ export type CommentReportWithUser = CommentReport & {
   reporterDisplayName: string | null;
 };
 
-export const userBlocks = pgTable(
+export const userBlocks = sqliteTable(
   "user_blocks",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    blockerId: varchar("blocker_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    blockerId: text("blocker_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    publicationId: varchar("publication_id", { length: 50 }).notNull(),
+    publicationId: text("publication_id").notNull(),
     blockedAuthorKey: text("blocked_author_key").notNull(),
     blockedAuthorName: text("blocked_author_name").notNull(),
     sourceCommentId: integer("source_comment_id"),
     sourceArticleId: integer("source_article_id"),
     sourceExcerpt: text("source_excerpt"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     uniqueBlock: unique("user_blocks_unique").on(
@@ -468,15 +464,15 @@ export const userBlocks = pgTable(
 export type UserBlock = typeof userBlocks.$inferSelect;
 
 // Article upvotes table
-export const articleUpvotes = pgTable(
+export const articleUpvotes = sqliteTable(
   "article_upvotes",
   {
-    userId: varchar("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     articleId: integer("article_id").notNull(),
-    publicationId: varchar("publication_id", { length: 50 }).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    publicationId: text("publication_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     pk: primaryKey({
@@ -486,7 +482,7 @@ export const articleUpvotes = pgTable(
       table.publicationId,
       table.articleId,
     ),
-    createdAtIdx: index("idx_upvotes_created_at").on(table.createdAt.desc()),
+    createdAtIdx: index("idx_upvotes_created_at").on(table.createdAt),
   }),
 );
 
@@ -507,20 +503,20 @@ export const getUpvoteCountsSchema = z.object({
 export type ArticleUpvote = typeof articleUpvotes.$inferSelect;
 
 // In-app notification preferences
-export const notificationPreferences = pgTable(
+export const notificationPreferences = sqliteTable(
   "notification_preferences",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     publicationId: text("publication_id").notNull(),
-    enabled: boolean("enabled").default(true).notNull(),
-    categoryIds: integer("category_ids").array(), // null = all categories
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).default(true).notNull(),
+    categoryIds: text("category_ids", { mode: "json" }).$type<number[]>(), // null = all categories
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     uniqueUserPublication: unique().on(table.userId, table.publicationId),
@@ -542,20 +538,20 @@ export type NotificationPreference =
 export type InsertNotificationPreference =
   typeof notificationPreferences.$inferInsert;
 
-export const pushNotificationDevices = pgTable(
+export const pushNotificationDevices = sqliteTable(
   "push_notification_devices",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expoPushToken: text("expo_push_token").notNull().unique(),
     platform: text("platform"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
-    lastRegisteredAt: timestamp("last_registered_at").defaultNow().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    lastRegisteredAt: integer("last_registered_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userIdx: index("idx_push_devices_user").on(table.userId),
@@ -563,11 +559,11 @@ export const pushNotificationDevices = pgTable(
   }),
 );
 
-export const notificationFeedState = pgTable("notification_feed_state", {
+export const notificationFeedState = sqliteTable("notification_feed_state", {
   publicationId: text("publication_id").primaryKey(),
   latestArticleId: integer("latest_article_id").notNull(),
-  latestArticlePublishedAt: timestamp("latest_article_published_at").notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  latestArticlePublishedAt: integer("latest_article_published_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
 });
 
 export const updateWeeklyDigestPreferenceSchema = z.object({
@@ -595,32 +591,32 @@ export type NotificationFeedState = typeof notificationFeedState.$inferSelect;
 
 // Singleton row tracking when the weekly digest email last went out,
 // so the in-process scheduler survives restarts without double-sending.
-export const weeklyDigestState = pgTable("weekly_digest_state", {
+export const weeklyDigestState = sqliteTable("weekly_digest_state", {
   id: text("id").primaryKey().default("singleton"),
-  lastSentAt: timestamp("last_sent_at"),
+  lastSentAt: integer("last_sent_at", { mode: "timestamp_ms" }),
 });
 
 export type WeeklyDigestState = typeof weeklyDigestState.$inferSelect;
 
 // ==================== TO-DO LIST ====================
 
-export const todos = pgTable(
+export const todos = sqliteTable(
   "todos",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
-    dueDate: timestamp("due_date"),
-    completed: boolean("completed").default(false).notNull(),
-    completedAt: timestamp("completed_at"),
+    dueDate: integer("due_date", { mode: "timestamp_ms" }),
+    completed: integer("completed", { mode: "boolean" }).default(false).notNull(),
+    completedAt: integer("completed_at", { mode: "timestamp_ms" }),
     priority: text("priority").default("medium"), // 'low', 'medium', 'high'
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userIdx: index("idx_todo_user").on(table.userId),
@@ -646,23 +642,23 @@ export const updateTodoSchema = insertTodoSchema.partial().extend({
 export type Todo = typeof todos.$inferSelect;
 
 // Calendar Accounts table - Multiple Google Calendar accounts per user
-export const calendarAccounts = pgTable(
+export const calendarAccounts = sqliteTable(
   "calendar_accounts",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     accountEmail: text("account_email").notNull(),
     accountName: text("account_name"),
     accessToken: text("access_token").notNull(), // Google access token for this calendar account
     refreshToken: text("refresh_token"), // Google refresh token
-    isEnabled: boolean("is_enabled").default(true).notNull(),
-    isPrimary: boolean("is_primary").default(false).notNull(), // True for main sign-in account
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    isEnabled: integer("is_enabled", { mode: "boolean" }).default(true).notNull(),
+    isPrimary: integer("is_primary", { mode: "boolean" }).default(false).notNull(), // True for main sign-in account
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userIdx: index("idx_calendar_account_user").on(table.userId),
@@ -683,24 +679,24 @@ export const insertCalendarAccountSchema = z.object({
 export type CalendarAccount = typeof calendarAccounts.$inferSelect;
 
 // Calendar Preferences table - Which calendars to show/hide
-export const calendarPreferences = pgTable(
+export const calendarPreferences = sqliteTable(
   "calendar_preferences",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    accountId: varchar("account_id")
+    accountId: text("account_id")
       .notNull()
       .references(() => calendarAccounts.id, { onDelete: "cascade" }),
     calendarId: text("calendar_id").notNull(), // Google Calendar ID (e.g., "primary" or actual calendar ID)
     calendarName: text("calendar_name").notNull(),
     calendarColor: text("calendar_color"), // Hex color from Google
-    isEnabled: boolean("is_enabled").default(true).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    isEnabled: integer("is_enabled", { mode: "boolean" }).default(true).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userIdx: index("idx_calendar_pref_user").on(table.userId),
@@ -724,22 +720,22 @@ export const insertCalendarPreferenceSchema = z.object({
 export type CalendarPreference = typeof calendarPreferences.$inferSelect;
 
 // In-app feedback sent from Settings for the dev/admin dashboard
-export const appFeedback = pgTable(
+export const appFeedback = sqliteTable(
   "app_feedback",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    userId: varchar("user_id")
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     message: text("message").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
   },
   (table) => ({
     userIdx: index("idx_app_feedback_user").on(table.userId),
     createdAtIdx: index("idx_app_feedback_created_at").on(
-      table.createdAt.desc(),
+      table.createdAt,
     ),
   }),
 );
@@ -759,18 +755,18 @@ export type AppFeedbackWithUser = AppFeedback & {
 };
 
 // Beta program signups (public landing page)
-export const betaSignups = pgTable(
+export const betaSignups = sqliteTable(
   "beta_signups",
   {
-    id: varchar("id")
+    id: text("id")
       .primaryKey()
-      .default(sql`gen_random_uuid()`),
+      .$defaultFn(() => crypto.randomUUID()),
     name: text("name").notNull(),
     email: text("email").notNull().unique(),
     role: text("role").notNull(),
     status: text("status").notNull().default("pending"), // pending | approved | rejected
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    reviewedAt: timestamp("reviewed_at"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()).notNull(),
+    reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
   },
   (table) => ({
     statusIdx: index("idx_beta_signups_status").on(table.status),
